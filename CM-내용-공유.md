@@ -53,6 +53,17 @@ requestFile method처럼, pushFile method는 두개의 parameter를 요구한다
 <br><br><br>
 11.3 파일 전송 취소
 
+진행중인 파일 전송은 CMStub 클래스의 cancelPushFIle이나 cancelRequestFile method에 의해 취소될 수 있다. 
+
+`boolean cancelPushFile(String strReceiver)`
+
+`boolean cancelRequestFile(String strSender)`
+
+cancelPushFile method는 받는사람에게 파일 보내는 것을 취소한다. 이 method를 통해 보내는 사람이 받는사람에게 보내는 작업을 전부 취소할 수 있다. 파일 보내는 작업은 서버 CM configuration 파일의 FILE_TRANSFER_SCHEME 의 결정에 상관없이 취소 될 수 있다. 취소가 성공하면 true를 반환한다. 취소는 리시버에게 알림을 준다. 리시버의 취소 결과는 sender에게 CANCEL_FILE_SEND_ACK 이나 CANCEL_FILE_SEND_CHAN_ACK 이벤트가 보내진다. 첫번째 이벤트는 파일 전송 서비스가 디폴트 채널을 사용할 때 보내지고, 두번째 이벤트는 파일 전송 서비스가 분리된 채널을 사용할 때 보내진다. 
+
+cancelRequestFile method는 보내는 사람으로부터 파일 받는것을 취소하는 것이다. 받는 사람은 이 method를 통해 보내는 사람으로부터 받는 작업을 모두 취소할 수 있다. 파일 보내는 작업 취소와는 다르게, 파일 받는 작업은 파일 전송 scheme이 분리된 채널을 사용할때만 취소가 가능하다. 
+<br><br><br>
+11.4 네트워크 처리량 측정
 
 
 ## 유승현
