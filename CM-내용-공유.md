@@ -58,5 +58,100 @@ requestFile method처럼, pushFile method는 두개의 parameter를 요구한다
 ## 유승현
 
 
+14. MySQL Server 구축 및 CM DB 관리.
+
+ 14.1 MySQL Server & Workbench 구축
+
+ 1. workbench는 새로운 스키마를 만들거나 CM DB table data를 import 할 때 사용. 
+
+ 2. 다운로드 URL ( https://dev.mysql.com/downloads/mysql/ )
+
+ 3. version ( server 5.7   /   workbench 6.3)<br><br>
+
+
+
+ 14.2 실행 방법(pdf의 이미지를 보면서 하면 쉬울듯)
+
+ - 먼저 설치된 MySQL server 실행.
+
+ 1. Workbench 실행
+
+ 2. default local connection 클릭 후 MySQL의 root passwd 입력
+
+ 3. 스키마 생성
+
+     3_1) create a new schema 아이콘 클릭
+
+     3_2) 스키마 이름을 "cmdb"로 할것.(CM서버의 구성파일인 cm-server.conf에 cmdb로 set 된다.)
+
+     3_3) Apply 클릭
+
+     3_4) "cmdb"스키마가 Workbench의 왼쪽 SCHEMAS 카테고리에 생성된 것을 확인.
+
+
+ 4. CM DB에 연결할 때 사용할 새로운 유저 추가 
+
+     4_1) Workbench 왼쪽의 MANAGEMENT 카테고리의 "User and Privileges" 클릭, 후 root passwd 입력
+
+     4_2) "Add Account" 버튼 클릭 후 아래의 내용(새 유저의 정보) 입력
+
+       - Login name : 유저이름(ex. ccslab)
+
+       - Limits to Hosts Matching : % (DB에 어떤 host든 접근가능하게 하기 위해 입력한다고 한다.)
+
+       - Password : (ex.ccslab)
+
+       cf. 위의 유저이름, 비밀번호 정보는 cm-server.conf 파일에 저장됨.
+
+     4_3) "Administrative Roles" 탭 클릭(여기서 role을 체크해야 하는데 사진에는 다 체크되어있음)
+
+
+ 5. 다른 유저들을 같은 이름으로 추가한다.
+
+     5_1) 4의 과정을 반복 하지만, "Limits to Hosts Matching" 값을 "localhost"로 할것!!
+
+     5_2) 같은 이름의 유저가 생성되었지만 다른 호스트(%, localhost)로 생성된 것 확인.
+
+
+ 6. Import CM DB table data
+
+     6_1) MANAGEMENT 카테고리의 "Data Import/Restore" 클릭
+
+     6_2) "Import from Self-Contained File" 옵션에 체크한 후,
+      
+          파일 선택 창에서 CMTest 프로젝트의 "SQL-dump" 디렉토리의 "Dump20160222.sql" 선택
+
+     6_3) "Default Target Schema" 옵션에 이전에 만든 "cmdb" 선택 후 Start Import 클릭.
+
+     6_4) 메인화면 왼쪽의 SCHEMAS 카테고리의 cmdb아래에 CM DB tables data가 잘 import되었는지 확인.
+
+
+
+ 7. DB connection 정보를 set up 한다.
+
+     7_1) CM 폴더(git에서 받은 폴더)안의 cm-server.conf를 보면
+
+         DB_USE 1
+         DB_HOST localhost
+         DB_USER ccslab
+         DB_PASS ccslab
+         DB_PORT 3306
+         DB_NAME cmdb
+
+       가 있음.   
+       DB_USE 가 1이면 DB를 사용한다는 것. 0이면 사용 안함.
+       DB_HOST는 한 컴퓨터에 server와 client를 만들 시 localhost로 두면 되고 server를 따로 두면
+       server의 ip 주소를 적으면 된다.
+       유저 이름 / 유저 패스워드 / 포트번호(default가 3306) / Scheme 이름 순서이다.
+
+
+ <14.3> CM DB Management
+
+ 
+
+
+
+ * CMInfo 객체는 stub객체(CMServerStub cmStub = server.getServerStub() 로 생성)의 
+   getCMInfo()함수를 통해 가져올 수 있다.
 
 
