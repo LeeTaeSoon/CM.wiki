@@ -246,14 +246,214 @@ CM 의 SNS 콘텐츠 관리 기능을 사용하면서, 클라이언트 애플리
        server의 ip 주소를 적으면 된다.
        유저 이름 / 유저 패스워드 / 포트번호(default가 3306) / Scheme 이름 순서이다.
 
+<br><br>
+14.3 CM DB management
 
- <14.3> CM DB Management
+ CM에는 user profile, friend list, SNS content, attachment files와 같은 대량의 정보를 지속적으로 유지하기 위해 DB에 접근을 필요로 하는 기능들이 존재한다.앞서 소개했던(14장 이전) API들의 기능들은 CM DB가 user, friend, SNS content, Attached file 을 관리하는 4개의 테이블을 갖고 있으므로 동작한다.
 
+1) User Profile table
+
+ `seqNum userName password creationTime`
+
+ 유저 프로파일 테이블은 위와 같은 네가지 필드를 갖고 있다.seqNum은 자동으로 증가하며 중복이 없는 시퀀스 넘버를 뜻한다. creationTime은 유저가 등록된 날짜와 시간정보를 저장한다.
+
+
+2) Friend Table
  
+ `userName friendName`
+
+ 프렌드 테이블에서는 유저의 이름과 해당 유저의 친구 이름을 저장하는 필드 2개가 존재한다.
+
+
+3) SNS Content table
+
+ `seqNum creationTime userName textMessage numAttachedFiles replyOf levelOfDisclosure`
+
+ 7개의 필드를 갖으며 각 필드는 고유한 시퀀스 넘버, 해당 컨텐츠가 업로드 된 날짜 및 시간, 유저이름, 텍스트 메세지, 같이 들어온 파일의 수, 소스 컨텐츠의 시퀀스 넘버, 정보의 노출레벨(0~3) 정보를 갖고 있다.
+
+
+4) Attached file table
+
+ `seqNum contentID filePath fileName`
+
+ 4개의 필드를 갖으며 각 필드는 시퀀스 넘버, 관련된 컨텐츠 ID, 파일의 위치, 파일 이름 정보를 나타낸다.
+
+
+ 위에서 소개한 CM DB에서 제공하는 4가지 default 테이블 대신 다른 DB 테이블을 만들고 싶다면, CM DB에서 다른 테이블을 만들고 사용 할 수 있고 직접 DB 쿼리를 통해 user profile, friend list, SNS content를 다른 방식으로 관리할 수 있다. 이러한 CM에 대한 direct access를 지원하기 위해 CM은 CMDBManager 라는 class를 제공한다.(CMDBManager는 뒤에 설명이 나온다.)
+
+<br><br><br>
+
+14.3.1 DB 구성
+
+ CM은 MySQL을 DBMS로 사용하며 DB는 server configuration file(즉, cm-server.conf)에 구현되어있다. DB_HOST, DB_USER, DB_PASS,DB_PORT, DB_NAME과 같은 필드와 해당 정보가 cm-server.conf에 포함되어있다.( 위에서 DB 첫 구성시에 넣어줬던 정보들이 들어가있다.) 서버 CM이 동작하기 시작하면 구성되어있는 DB에 연결이 되고 이를통해 서버 어플리케이션이 접근할 수 있도록 한다.
+
+<br><br>
+14.3.2 CMDBMananger Class
+
+
+ CMDBManager Class 는 static utility class 이며 CM DB에 직접 접근하기 위한 함수들을 제공한다. 이 클래스를 통해 개발자는 3개의 디폴트 테이블(users, friends, SNS content) 뿐만 아니라 다른 테이블도 쿼리문으로 제어할 수 있다. CMDBManager class는 다음과 같은 3가지 메소드를 제공한다.
+
+ `ResultSet sendSelectQuery(String strQuery, CMInfo cmInfo)`
+
+ MYSQL의 쿼리 중 SELECT문을 사용하고 싶을 때 쓴다. strQuery에 해당하는 쿼리문을 작성하고 CMInfo 객체는 stub객체(CMServerStub cmStub = server.getServerStub() 로 생성)의 getCMInfo()함수를 통해 가져올 수 있다. SELECT 쿼리를 수행한 결과를 ResultSet 타입으로 반환한다. 또한 이 반환 결과는 CM의 CMInfo 객체 안의CMDBInfo 객체에도 저장이 된다. 따라서 서버 어플리케이션은 최근에 한 SELE
+
+ `int sendUpdateQuery(String strQuery, CMInfo cmInfo)`
+
+ UPDATE, INSERT, DELETE와 같은 구문을 실행시키기 위한 쿼리를 전송할 때 사용한다. 만약 리턴값이 1이면 해당 쿼리가 성공적으로 수행되었음을 나타내고 1이 아닐 경우는 실패했을 경우이다. CMInfo 객체는 stub객체(CMServerStub cmStub = server.getServerStub() 로 생성)의 getCMInfo()함수를 통해 가져올 수 있다.
+
+ `long sendRowNumQuery(String table, CMInfo cmInfo)`
+
+ 테이블을 구성하는 행(row)의 총 수를 반환한다.
+
+
+ CMDBManager의 모든 메소드들은 CMInfo class의 값을 파라메터로 필요로 하며 이 값은 CM의 내부 전체 정보를 포함하고 있다. 만약 개발자가 새로운 테이블을 DB에 추가시키면 이를 위의 sendSelectQuery()와 sendUpdateQuery() 함수들을 통해 직접 테이블을 관리할 수 있다.
+ Default Table들(users, friends, SNS content)를 위해 CMDBManager는 다른 부가적인 메소드들을 지원한다.
+
+
+<br><br>
+
+14.3.3 User Profile table 관리
+
+ 유의 사항 - CMInfo 객체는 stub객체(CMServerStub cmStub = server.getServerStub() 로 생성)의 getCMInfo()함수를 통해 가져올 수 있다.
 
 
 
- * CMInfo 객체는 stub객체(CMServerStub cmStub = server.getServerStub() 로 생성)의 
-   getCMInfo()함수를 통해 가져올 수 있다.
+ `int queryInsertUser(String name, String password, CMInfo cmInfo)`
+
+ 유저 프로파일을 추가하는 함수. 유저 이름, 비밀번호와 CMInfo 객체를 넣는다. CMInfo 객체는 stub객체(CMServerStub cmStub = server.getServerStub() 로 생성)의 getCMInfo()함수를 통해 가져올 수 있다.
+
+
+ `boolean authenticateUser(String strUserName, String strPassword, CMInfo cmInfo)`
+
+ 사용자 인증을 수행하는 함수
+
+
+ `void queryGetUsers(int index, int num, CMInfo cmInfo)`
+
+ 유저의 정보를 가져오는 함수. index는 유저테이블의 시작 인덱스 값을 넣는다. num은 가져올 유저의 수를 넣는다.
+
+
+ `int queryUpdateUser(String name, String fieldName, String value, CMInfo cmInfo)`
+
+ 유저 테이블의 Column 값을 갱신하는 함수. fieldName에 유저 테이블의 칼럼 이름(column name)을 입력한다. value에 해당 칼럼의 값을 입력한다.(바꾸고 싶은 값으로 입력하는듯 하다.)
+
+
+ `int queryDeleteUser(String name, CMInfo cmInfo)`
+
+ 유저 정보 삭제 함수.
+
+
+ `void queryTruncateUserTable(CMInfo cmInfo)`
+
+ 유저 테이블을 한번에 Clear한다.
+
+<br><br>
+
+
+
+14.3.4 Friend table 관리
+
+ 유의 사항 - CMInfo 객체는 stub객체(CMServerStub cmStub = server.getServerStub() 로 생성)의 getCMInfo()함수를 통해 가져올 수 있다.
+
+
+ `int queryInsertFriend(String strUserName, String strFriendname, CMInfo cmInfo)`
+
+ 친구를 추가하는 함수. 유저이름과 해당 유저에 추가할 친구이름을 넣는다.
+
+
+ `int queryDeleteFriend(String strUserName, String strFriendName, CMInfo cmInfo)`
+
+ 친구 삭제 함수. 유저 이름과 삭제할 친구이름을 넣는다.
+
+
+ `void queryGetFreindsList(String strUserName, CMInfo cmInfo)`
+
+ 해당 유저(strUserName에 해당하는 유저)의 친구들을 검색한다.
+
+
+ `void queryGetRequestersList(String strUserName, CMInfo cmInfo)`
+
+ 해당 유저(strUserName)를 친구로 추가한 유저들을 검색한다.
+
+<br><br>
+
+
+
+14.3.5 SNS content table 관리
+
+ 유의사항 - CMInfo 객체는 stub객체(CMServerStub cmStub = server.getServerStub() 로 생성)의 getCMInfo()함수를 통해 가져올 수 있다.
+
+
+ `int queryInsertSNSContent(String userName, String text, int nNumAttachedFiles, int nReplyOf, int nLevelOfDisclosure, CMInfo cmInfo)`
+
+ SNS content를 추가하는 함수. text에는 텍스트 메세지, nNumAttachedFiles에는 첨부파일의 수, nReplyOf에는 replying ID값, nLevelOfDisclosure는 얼마나 공개할 것인지 값을 넣는다.
+
+
+ `ResultSet queryGetSNSContent(String strRequester, String strWriter, int index, int num, CMInfo mInfo)`
+
+ SNS content를 검색하는 함수. strRequester는 requester의 이름, strWriter는 content writer의 이름, index에는 요청된 content list의 시작 인덱스 값, num에는 가져올 메세지들의 수를 넣는다.
+
+
+ `int queryUpdateSNSContent(int seqNum, String fieldName, String value, CMInfo cmInfo)`
+
+ 컨텐츠 테이블의 Column값을 갱신한다. seqNum은 컨텐츠의 시퀀스 넘버, fieldName은 컨텐츠 테이블의 해당 column 이름, value는 해당 칼럼에 갱신하려는 값을 넣는다.
+
+
+ `int queryDeleteSNSContent(int seqNum, CMInfo cmInfo)`
+
+ SNS content 삭제 함수. 지울 컨텐츠의 시퀀스 넘버를 넣는다.
+
+
+ `void queryTruncateSNSContentTable(CMInfo cmInfo)`
+
+ 컨텐트 테이블 Clear 함수.
+
+<br><br>
+
+
+
+
+14.3.6 SNS content의 첨부파일 테이블 관리
+
+ 유의사항 - CMInfo 객체는 stub객체(CMServerStub cmStub = server.getServerStub() 로 생성)의 getCMInfo()함수를 통해 가져올 수 있다.
+
+
+
+ `int queryInsertSNSAttachedFile(int nContentID, String strFilePath, String strFileName, CMInfo mInfo)`
+
+ 첨부 파일 추가 함수. nContentID는 해당 첨부파일과 관련된 content의 ID 값. strFilePath는 파일 디렉토리 경로를 넣어준다.
+
+
+ `ResultSet queryGetSNSAttachedFile(int nContentID, CMInfo cmInfo)`
+
+ 첨부파일을 가져오는 함수. nContentID는 해당 첨부파일과 관련된 contentID 값.
+
+
+ `int queryUpdateSNSAttachedFile(int seqNum, String fieldName, String value, CMInfo cmInfo)`
+
+ 첨부파일 테이블의 Column값 갱신 함수. seqNum은 해당 첨부파일 테이블의 시퀀스 넘버. fieldName은 갱신할 테이블의 column 이름. value에는 갱신할 값을 넣는다.
+
+
+ `int queryDeleteSNSAttachedFile(int seqNum, CMInfo cmInfo)`
+
+ 첨부파일 삭제 함수. seqNum 첨부파일 테이블의 시퀀스 넘버를 넣는다.
+
+
+ `void queryTruncateSNSAttachedFileTable(CMInfo cmInfo)`
+
+ 첨부파일 테이블 Clear 함수.
+
+<br><br>
+
+
+15. 다중 서버 관리
+
+
+ CM을 사용하는 client-server 어플리케이션은 하나의 default 서버와 이 서버와 통신하는 클라이언트를 사용한다. 몇몇의 분산 어플리케이션은 분산 처리 기능을 제공하기위해 다중 서버를 필요로 한다. 이를 위해 CM은 개발자가 하나 이상의 CM 서버를 사용에 제한을 두지 않는다. 부가적으로 사용되는 서버는 디폴트 서버와 같은 기능들을 사용할 수 있다. 이때, 디폴트 서버가 다른 부가적인 서버들을 관리하게 되고 이를통해 클라이언트가 부가적 서버와 상호작용(예를 들어 커넥션)하는 것을 돕는다. 15장은 부가 서버의 개발, CM network에 참여방법 및 클라이언트와의 interaction에 대해 본다.
+
+<br><br>
+15.1 부가 서버 구성
+
+
 
 
