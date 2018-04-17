@@ -109,6 +109,54 @@ CM 클라이언트 stub의 findRegisteredUser method를 통해 다른 유저를 
 
 13. SNS 관리 
 
+CM을 사용하면서, 개발자는 친구관리나 SNS 콘텐츠를 업로드와 다운로드 같은 SNS 관련된 기능을 쉽게 수행할 수 있다. CM의 SNS 관리를 가능하게 하기 위해서, 개발자는 서버 configuration 파일의 CM DB를 사용해서 설정해야 한다. 이 기능들은 CM 클라이언트 stub의 API 로 제공되며, 클라이언트는 디폴트 서버에 요청해서 methods를 호출할 수 있다. 모든 SNS API를 사용하기 위해서, 클라이언트는 디폴트 서버에 로그인해야 한다. 디폴트 서버가 클라이언트로부터 SNS 관리 요청받을 때, CM SNS 이벤트같은 요청 결과를 클라이언트에게 보내주고, 클라이언트는 받은 이벤트를 캐치한 결과를 보여줄 수 있다.
+
+13.1 친구 관리
+
+SNS 애플리케이션에서, 유저의 친구 관리를 도와주는건 일반적이다. CM 은 클라이언트가 친구 정보를 얻고, 추가하고, 삭제하는 것을 쉽게 도와준다. 
+
+`void addNewFriend(String strFriendName)`
+
+`void removeFriend(String strFriendName)`
+
+`void requestFriendsList()`
+
+`void requestFriendRequestersList()`
+
+`void requestBiFriendsList()`
+
+클라이언트는 addNewFriend method를 통해 CM에 등록되어있는 유저 이름이 있으면 친구로 추가할 수 있다. 디폴트 서버가 새로운 친구를 추가하는 요청을 받으면, 먼저 그 친구가 등록된 유저인지 아닌지 검사한다. 만약 등록된 유저라면, 서버는 CM DB의 친구 테이블에서 요청한 유저의 친구로 추가한다. 등록된 유저가 아니라면 요청은 실패한다. 서버는 요청 결과로 클라이언트에게 ADD_NEW_FRIEND_ACK 이벤트를 보낸다.
+
+클라이언트는 removeFriend method를 통해 친구를 삭제할 수 있다. 디폴트 서버가 친구를 삭제하는 요청을 받았을 때, 요청한 유저의 친구를 찾는다. 만약 친구가 발견되면, 서버는 친구 테이블로부터 대응되는 엔트리를 삭제한다. 요청의 결과로 클라이언트에게 REMOVE_FRIEND_ACK 이벤트를 보낸다. 
+
+CM은 다른 유저 리스트를 요청하는 methods로 친구 관리의 다양한 policy를 지원한다. requestFriendsList method 는 요청하는 유저가 다른 사람의 동의없이 추가한 유저 목록을 요청한다. requestFriendRequestersList method는 요청하는 사람을 친구로 추가했지만, 그 사람은 아직 친구로 추가하지 않은 목록을 요청한다. requestBiFriendsList method는 요청한 유저를 친구로 추가하고 요청한 친구 역시 친구로 추가한 유저들의 목록을 요청한다. 
+
+디폴트 서버가 클라이언트로부터 친구, 요청한사람, 서로 친구인 사람에 대한 요청을 받으면, 대응하는 유저 목록을 RESPONSE_FRIEND_LIST, RESPONSE_FRIEND_REQUESTER_LIST, RESPONSE_BI_FRIEND_LIST 이벤트로서 클라이언트에게 보낸다. 친구 목록은 최대 50명의 유저 이름이 나타난다. 50명이 초과가 되면, 서버는 이벤트를 한번 이상 보낸다. 
+
+13.2 SNS 콘텐츠 관리
+
+CM 의 SNS 콘텐츠 관리 기능을 사용하면서, 클라이언트 애플리케이션은 CM 디폴트 서버에 의해 관리되는 SNS 콘텐츠를 업로드하고 다운로드하는 요청을 할 수 있다. 콘텐츠를 업로드하고 다운로드하는 동안, 클라이언트는 CM 클라이언트 stub 에 있는 requestSNSContentUpload 와 requestSNSContent method를 호출할 수 있다. CM DB가 지속적으로 사용된다면, CM 디폴트 서버는 CM DB의 SNS 콘텐츠 테이블에 업로드된 콘텐츠를 저장한다. 디폴트 서버가 CM DB를 사용하지 않으면, 서버가 동작하는 동안 업로드 된 콘텐츠를 메모리에 저장한다. 그러므로 SNS 콘텐츠를 지속적으로 지원하려면 CM DB를 사용하는 것이 추천된다. 
+
+13.2.1 콘텐츠 업로드 
+
+`void requestSNSContentUpload(String user, String message, int nNumAttachedFiles, int nReplyOf, int nLevelOfDisclosure, ArrayList<String> filePathList)`
+
+클라이언트는 디폴트 서버에 메시지를 업로드하기 위해서 이 method를 호출한다. 첫번째는 메시지를 업로드할 유저 이름이다. 두번째는 텍스트 메시지이다. 세번째는 이 메시지에 붙어있는 파일의 숫자이다. 마지막 parameter의 path 목록에 주어진 숫자와 동일해야 한다. 네번째는 이 메시지 응답하는 콘텐츠의 ID를 나타낸다. 만약 이 값이 0 이면, 업로드된 콘텐츠가 reply가 아니라 원래 내용이다. 다섯번째는 업로드된 콘텐츠의 공개 수준을 지정한다. CM은 콘텐츠의 공개수준을 0부터 3까지 4가지로 제공한다. 0은 업로드된 콘텐츠를 public 으로 공개한다. 1은 업로드된 콘텐츠를 업로드한 유저의 친구로 추가된 유저만 허용한다. 2는 업로드 된 콘텐츠에 업로드한 유저와 쌍방향 친구인 유저가 접근할 수 있다. 3은 private로 만들어 열수 없게 한다. 
+
+콘텐츠 업로드 요청이 서버에 오면, 유저 이름, 콘텐츠 ID, 업로드 시간, 첨부파일 숫자, reply ID, 공개 수준을 보함해서 요청한 메시지를 저장한다. 콘텐츠에 첨부파일이 있으면, 클라이언트는 서버에 그들을 분리해서 전송한다. 업로드 작업이 끝난 후에, 서버는 CONTENT_UPLOAD_RESPONSE 이벤트를 클라이언트에게 보내고 그 클라이언트는 요청의 결과를 확인할 수 있다. 
+
+13.2.2 콘텐츠 다운로드
+
+클라이언트는 requestSNSContent method를 호출함으로써 콘텐츠를 다운로드 할 수 있다.
+
+`void requestSNSContent(String strWriter, int nOffset)`
+
+첫번째 parameter는 업로드된 콘텐츠의 유저이다. 클라이언트는 특정 작성자나 친구 그룹을 가리킬 수 있다. 'CM_MY_FRIEND'이면, 클라이언트는 요청자의 친구에 의해 업로드된 콘텐츠를 다운받는다. "CM_BI_FRIEND"이면, 클라이언트는 요청자의 쌍방향 친구에 의해 업로드된 콘텐츠를 다운받는다. strWriter가 빈 string이면, 클라이언트는 작성자의 이름을 지정하지 않고 접근 가능한 요청자의 모든 콘텐츠를 다운받는다. 마지막 parameter 'nOffset'은 요청된 콘텐츠 리스트의 시작으로부터 offset이다. 이는, 클라이언트가 최근 콘텐츠 중 nOffset-번째로부터 시작되는 SNS 메시지를 다운로드하고 싶을때 쓴다. 
+
+서버가 다운로드 요청을 받았을 때, 먼저 얼마나 많은 SNS 메시지가 보내질지 정해진다. 메시지의 숫자는 서버 configuration 파일의 DOWNLOAD_SCHEME 에 의해 결정된다. 이 숫자가 0이면, 서버는 요청 당 메시지의 숫자를 최대로 고정한다. 그리고 configuration 파일의 DOWNLOAD_NUM 의 값을 결정한다. DOWNLOAD_SCHEME 이 1이면, 서버는 동적 다운로드를 사용한다. 서버와 클라이언트 사이의 왕복 딜레이에 의한 다운로드 메시지 숫자를 정한다. 
+
+대부분의 경우에, 서버는 SNS 메시지 숫자에 대응되기 때문에 multiple CONTENT_DOWNLOAD 이벤트를 보낸다. 그리고 현재 다운로드의 끝 신호로서 CONTENT_DOWNLOAD_END 이벤트를 보낸다. 
+<br><br><br>
 ## 유승현
 
 
