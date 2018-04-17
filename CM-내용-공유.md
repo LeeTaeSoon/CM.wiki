@@ -65,6 +65,49 @@ cancelRequestFile method는 보내는 사람으로부터 파일 받는것을 취
 <br><br><br>
 11.4 네트워크 처리량 측정
 
+CM 애플리케이션은 직접적으로 연결된 다른 CM 애플리케이션으로부터 들어오고 나가는 네트워크 처리량을 측정할 수 있다. CMStub 클래스에 있는 measureInputTroughput 이나 measureOutputThroughput method를 통해 들어오고 나가는 네트워크 처리량을 측정할 수 있다. 
+
+`float measureInputThoughput(String strTarget)`
+
+`float measureOutputThroughput(String strTarget)`
+
+두 method는 한개의 strTarget이라는 parameter를 요구한다. 네트워크 처리량이 성공적으로 측정되면, 이 method는 MBps의 단위로 측정값을 반환한다. 만약 오류가 나면 -1이 나온다. 
+<br><br><br>
+
+12. 유저 관리
+
+CM 은 또한 유저 관리 기능을 제공한다. 유저 관리는 등록, 등록 취소, 유저 검색을 포함한다. 유저 프로필 정보가 DB안에 저장되기 때문에, 개발자는 서버 configuration 파일을 통해 CM DB를 설정해야 한다. 유저 관리 API는 CM 클라이언트 stub 모듈에 의해 제공된다. 디폴트 서버는 CM 이벤트로써 요청의 결과를 보내준다. 
+
+12.1 유저 등록
+
+유저가 CM 클라이언트 stub의 registerUser method를 통해 등록할 수 있다. 클라이언트가 디폴트 서버에 연결되어있으면, 이 method를 호출한다. 
+
+`void registerUser(String strName, String strPasswd)`
+
+두개의 parameter를 요구한다. 유저 이름과 패스워드이다. CM BD에 똑같은 사용자 이름이 존재하면, 등록은 실패한다. 유저 이름은 유니크해야 등록에 성공한다. 
+
+등록 요청은 REGISTER_USER_ACK 이벤트를 return code로 준다. 성공하면 1, 실패하면 0을 리턴한다. 
+
+12.2 유저 등록 취소
+
+CM 클라이언트 stub의 deregisterUser method를 통해 등록 취소를 할 수 있다. 클라이언트가 디폴트 서버에 연결되어 있으면, 이 method를 호출한다. 요청이 있으면, CM DB에서 등록된 유저 정보를 지운다. 
+
+`void registerUser(String strName, String strPasswd)`
+
+registerUser method처럼 유저 이름과 패스워드가 필요하다. 주어진 유저 이름과 정확한 패스워드가 CM DB에 있으면 등록 취소가 성공한다. 등록 취소 요청은 DEREGISTER_USER_ACK 이벤트를 return code로 반환한다. 
+
+CMSessionEvent의 DEREGISTER_USER_ACK 이벤트를 요청한 클라이언트가 받을 때, 이 이벤트는 요청의 결과를 보여줄 수 있다. 
+
+12.3 유저 검색
+
+CM 클라이언트 stub의 findRegisteredUser method를 통해 다른 유저를 검색할 수 있다. 요청이 있을 때, CM은 검색하는 타겟 유저의 이름과 등록 시기같은 기본 프로필을 제공해준다. 
+
+`void findRegisteredUser(String strName)`
+
+주어진 유저 이름이 CM DB에 있으면, 검색 요청은 성공적으로 끝난다. 유저 검색이 요청되면 FIND_REGISTERED_USER_ACK 이벤트를 return code로 반환한다.
+<br><br><br>
+
+13. SNS 관리 
 
 ## 유승현
 
