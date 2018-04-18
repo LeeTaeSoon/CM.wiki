@@ -186,9 +186,241 @@ CM DB 매니저를 사용한 유저 인증을 위해 서버 어플리케이션�
 만약 세션이 여러 그룹들을 가지고 있다면 클라이언트는 세션에 참여하고 첫번째 그룹에 참여한다. 클라이언트는 CM 클라이언트 stub 의 ```changeGroup``` 메소드를 호출해 현재 그룹을 바꿀 수 있다. 이 메소드의 파라미터는 클라이언트가 참여하길 원하는 타겟 그룹의 이름이다. 타겟 그룹 이름은 반드시 서버 어플리케이션의 세션의 설정 파일에 존재해야 한다. 그러면 클라이언트는 현재 그룹을 떠나고 새로운 타겟 그룹에 참여한다. 아래 코드는 유저로부터 주어진 이름의 그룹으로 변경하는 예제이다.
 
 ## 전석규
+5.Changing current group
+====================================
+세션 - 다수 그룹
+--> 사용자 세션 조인시 1번째 그룹에 조인
+
+그룹 바꾸기 --> mClientStub.changeGroup(strGroupName)
+
+(단, 그룹 이름은 configuration file 에 있어야함)
+
+6. A chatting event
+=================================
+
+method --> chat
+param : str target, str message
+         --> /b : to all login users
+			 /s : to session members
+		     /g : to group members
+			 /'name' : to user 'name' ( if 'name'이 SERVER면 default 서버로 보내짐)
+
+
+---------------------
+6.1 Receiving a chatting event
+
+CM 어플리케이션은 채팅이벤트를 사전에 정의한 EVENt handler의 CM EVent형태로 수신 가능
+
+CM chat event
+- 1. SESSION_TALK Event (CMSessionEvent class)
+	default server에 로그인했을때
+	
+	getUserName() : 보낸 유저의 이름
+	getTalk() : 채팅 메시지
+	getHandlerSession() : 보낸 유저의 현재 세션
+
+- 2. USER_TALK 이벤트 (CMInterestEvent Class)
+	그룹에 조인해있을떄
+
+	getHandlerGroup() : 보낸 유저의 현재 그룹
+
+
+7. Sending/Receiving a CM Event
+=================================
+7.1 Creating an Event
+---
+CM은 나가고 들어오는 메시지를 CM Event형태로 처리한다.
+
+CM_DUMMY_EVENT 
+		setHandlerSession() : 보내는 유저의 현재 세션을 기입
+		setHandlerGroup() : 보내는 유저의 현재 그룹을 기입
+		setDummyInfo() : 메시지 정보를 기입
+
+CM Stub 객체의 cast 함수를 통해서 이벤트를 cast할 수 있다
+
+
+CM에는 전체 내부 정보는 CMInfo 클래스에 들어있고,유저 정보는 user object에 들어있따.
+CMInfo 클래스는 CM stub 객체의 getCMInfo 함수를 통해 얻을 수 있다.
+
+CMInfo 클래스는 CMInteractionInfo 클래스를 포함하고 있는데,
+클라이언트의 경우 해당 클래스는 유저 정보와, default 서버 정보와 같은 global 정보를 가지고 있따.
+
+CMInteractionInfo 객체는 CMInfo 클래스에서 getInteractionInfo함수를 호출해 사용한다
+
+user 정보는 CMInteractionInfo 클래스의 getMySelf 메소드를 통해 얻을 수 있따.
+
+7.2 Sending a CM event
+---
+transmission mode : one-to-one , one-to-many, one-to-all
+
+각각 send, cast(multicast), broadcast함수이다
+
+7.2.1
+---
+boolean send(CMEvent cme, String strTarget)
+
+strTarget : 서버 이름 혹은 유저 이름. default server이면 SERVER
+
+7.2.2
+---
+boolean cast(CMEvent cme, String sessionName, String groupName)
+
+sessionName만 쓰면 : 세션의 모든 유저에게
+둘다 쓰면 : 그룹의 모든 유저에게
+둘다 없으면 : default server에 로그인된 모든 유저에게
+
+7.2.3
+---
+boolean multicast(CMEvent cme, String sessionName, String groupName)
+
+서버의 설정 파일의 Communication architecture가 CM_PS인경우에 사용 가능
+
+cast와는 다르게,  sessionName과 groupName이 필수
+
+
+7.2.4
+---
+boolean broadcast(CMEvent cme)
+
+
+7.2.5
+---
+- Transmission reliability
+
+send, cast, broadcast에 int opt를 추가해서 Transmission method를 바꿀 수 있다.
+
+0이면 TCP, 1이면 UDP
+
+- Multiple communication channels
+
+int nChNum을 추가해서, 특정 채널을 통해 가도록 할 수 있다.
+
+CM은 내부적으로 모든 채널을 저장한다.
+
+default 채널은 0이고, 추가적인 채널의 인덱스는 이보다 커야한다.
+
+- Blocking/Nonblocking communication channels
+
+boolean isBlock param을 추가해 blocking channel/non-blocking channel을 선택할 수 있다
+
+default는 non-blocking communication channel을 이용한다
+
+
+7.3 Receiving a CM Event
+---
+
+Event를 수신하기 위해선, CM Stub에 event handler 객체를 설정해놔야 한다.
+
+사전에 정의된 CM event를 포착하면,
+Handler는 getType, getID 메소드를 통해 이벤트를 식별한다
+
+하지만, CMDummyEvent의 경우 event type으로만 식별된다 ( 개발자에 의해만들어졌기 떄문 )
+
+getHandlerSession() : 보낸 유저의 현재 세션
+getHandlerGroup() : 보낸 유저의 현재 그룹
+getDummyInfo() : 수신한 메시지
 
 
 
+8. CM User Event
+
+CMUserEvent를 통해, user-defined event를 보다 유연한 포맷으로 사용할 수 있따
+
+CMUserEvent는 identifier 문자열을 통해 식별된다. 
+
+id,eventfield,eventbytesfield 의 getter,setter가 구현되어있따
+
+setEventField(int type, String fName, String fValue)
+--> type은 CMInfo.CM_INT, LONG, FLOAT, DOUBLE, CHAR, STR이 있다
+--> fName은 이벤트를 이름으로 식별하는데 쓰인다
+--> value는 항상 String 타입으로 주어져야한다
+
+setEventBytesField 메소드를 통해, byte stream을 지정할 수 있다
+--> fName : 이름 식별자
+--> int byteNum : 바이트스트림 크기
+--> byte[] bytes : 바이트스트림
+
+
+9. Management of additional communication channels
+
+CM 처음 시작시에, default TCP / UDP communication 채널을 쓸 수 있따
+
+communication Architecture가 CM_PS일떄, 어플리캐이션은 그룹에 예속된 default multicast channel을 쓸 수 있다.
+
+
+9.1 추가적인 stream (TCP) channel
+----
+
+client CM만이 TCP 채널을 추가하고 제거할 수 있다.
+
+CM client stub에 메소드로 구현되어있따
+
+boolean addNonBlockSocketChannel(int nChKey, String strServer)
+- non-Blocking Socket channel을 서버로 추가한다
+- valid socket channel의 reference를 client에게 준다( 하지만 서버가 relevant channel information 을 추가하기 전에는 불안전하다)
+- 클라이언트가 ADD_NONBLOCK_SOCKET_CHANNEL_ACK 이벤트 리턴코드 1로 수신하면 채널 개설이 완료된다. 해당 이벤트는 event Handler로 확인 가능
+
+SocketChannel syncAddNonBlockSocketChannel(int nChKey, String strServer)
+- non-Blocking Socket 울 synchronous하게 추가한다. 
+
+boolean addBlockSocketChannel(int nChKey, String strServer)
+- blocking socket channel을 서버에 추가한다. 이때 nCHKey 파라미터는 0도 가능하다.
+ADD_BLOCK_SOCKET_CHANNEL_ACK 를 이벤트 핸들러로 처리하면된다.
+
+SocketChannel syncAddBlockSocketChannel(int nChKey, String strServer)
+- blocking socket channel을 synchronous하게 추가한다.
+
+param : nChKey( 0보다 큰 채널 키 ) / strServer : 서버이름 (default서버이름 : 'SERVER')
+
+TCP채널 제거하기 위해선 클라이언트에서 다음과 같은 함수 콜하면된다.
+
+boolean removeNonBlockSocketChannel(int nChKey, String strServer)
+- non-blocking socket channel을 서버에서 제거한다.
+
+boolean removeBlockSocketChannel(int nChKey, String strServer)
+- blocking socket channel을 제거한다. 클라이언트가 ack 이벤트를 받았을때 제거된다
+	REMOVE_BLOCK_SOCKET_CHANNEL_ACK
+
+boolean syncRemoveBlockSocketChannel(int nChKey, String strServer)
+- blocking socket channel을 synchronously하게 제거한다
+
+
+
+9.2 Additional datagram (UDP) channels
+---
+void addDatagramChannel(int nChPort)
+- UDP채널을 추가한다. 새 채널의 port 번호가 파라미터
+
+void removeAdditionalDatagramChannel(int nChPort)
+- UDP채널을 제거한다
+
+
+9.3 Additional multicast channels
+---
+void addMulticastChannel(String strSession, String strGroup, String strChAddress,
+int nChPort)
+- MultiCast Channel을 추가한다. 
+strSession, strGroup : Channel이 assign될 세션과 그룹 이름
+strChAddress : multicast address (unique) / nChPort : 포트 번호 (unique)
+
+void removeAdditionalMulticastChannel(String strSession, String strGroup)
+- MulticastChannel을 제거한다
+
+
+10.Current client imformation
+---
+CM Client측에서 현재 client의 상태와 정보에 대해 접근할 수 있다.
+
+CM stub module.getCMInfo() --> CMInfo.getInteractionInfo() --> CMInteractionInfo.getMyself()
+--> CMUser class에서 접근 가능하다
+
+CMUser.getName() : 이름
+CMUser.getHost() : host adress
+CMUser.getUDPPort() : Default UDP port number
+CMUser.getCurrentSession() : session name
+CMUser.getCurrentGroup() : group name
+CMUser.getState() : connection state to the default server
+--> 1: CM_INIT / 2: CM_CONNECT / 3: CM_LOGIN / 4: SESSION_JOIN
 
 
 
